@@ -1,11 +1,11 @@
-from django.db.models import Q, Sum
+from django.db.models import FloatField, OuterRef, Q, Subquery, Sum
 from django.shortcuts import render
 from django.template.context_processors import csrf
 from django.utils.decorators import method_decorator
 from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
-from silk.models import Request, Response
+from silk.models import Request, Response, SQLQuery
 from silk.request_filters import BaseFilter, FiltersManager, filters_from_request
 
 __author__ = 'mtford'
@@ -112,7 +112,18 @@ class RequestsView(View):
             filters = []
         if not show:
             show = self.default_show
-        query_set = Request.objects.all()
+        # The list shows each request's status code and the time of its
+        # queries: load both with the page, not with one query per row.
+        sql_time = (
+            SQLQuery.objects.filter(request=OuterRef('pk'))
+            .order_by()
+            .values('request')
+            .annotate(total=Sum('time_taken'))
+            .values('total')
+        )
+        query_set = Request.objects.select_related('response').annotate(
+            sql_time_taken=Subquery(sql_time, output_field=FloatField())
+        )
         if not order_by:
             order_by = self.default_order_by
         if not order_dir:
