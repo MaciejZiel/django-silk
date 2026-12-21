@@ -121,7 +121,7 @@ class RequestsView(View):
             .annotate(total=Sum('time_taken'))
             .values('total')
         )
-        query_set = Request.objects.select_related('response').annotate(
+        query_set = Request.objects.prefetch_related('response').annotate(
             sql_time_taken=Subquery(sql_time, output_field=FloatField())
         )
         if not order_by:
